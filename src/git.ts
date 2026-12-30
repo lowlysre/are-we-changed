@@ -229,7 +229,7 @@ export function resolveRange(
  * `sparse-checkout`.
  */
 export const isBlobless = ({ tryGit }: Git): boolean =>
-  tryGit("config", "--get", "remote.origin.partialclonefilter") === "blob:none";
+  tryGit("config", "--get-regexp", "^remote\\..*\\.partialclonefilter$", "^blob:none$") !== null;
 
 /**
  * Diffs two trees and returns raw `--name-status -z` output for `parseNameStatus`.

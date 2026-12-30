@@ -303,7 +303,7 @@ describe("hostile repository state", () => {
   });
 
   /** Commits a pure move and an edited move, then clones without checking out any blobs. */
-  function makePartialClone(t: TestContext, filter: string) {
+  function makePartialClone(t: TestContext, filter: string, remote = "origin") {
     const repo = makeRepo(t);
     repo.git("config", "uploadpack.allowFilter", "true");
     const content = "enough shared content\nto count as a rename\nwhen the file moves\n";
@@ -320,6 +320,7 @@ describe("hostile repository state", () => {
       "clone",
       "--quiet",
       `--filter=${filter}`,
+      `--origin=${remote}`,
       "--no-checkout",
       source,
       partial,
@@ -333,6 +334,11 @@ describe("hostile repository state", () => {
     assert.equal(outputs.added_files, "new.txt");
     assert.equal(outputs.deleted_files, "old.txt");
     assert.match(messages.join("\n"), /only exact renames/);
+  });
+
+  it("detects a blob:none partial clone whose remote isn't named origin", (t) => {
+    const { outputs } = run({}, makePartialClone(t, "blob:none", "upstream"));
+    assert.equal(outputs.renamed_files, "moved.txt");
   });
 
   it("fails in other partial clones instead of fetching missing file contents", (t) => {
