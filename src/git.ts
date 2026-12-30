@@ -225,22 +225,37 @@ export function resolveRange(
 }
 
 /**
+ * True in a `blob:none` partial clone, which actions/checkout creates for
+ * `sparse-checkout`.
+ */
+export const isBlobless = ({ tryGit }: Git): boolean =>
+  tryGit("config", "--get", "remote.origin.partialclonefilter") === "blob:none";
+
+/**
  * Diffs two trees and returns raw `--name-status -z` output for `parseNameStatus`.
  *
  * `-z` is what makes paths with spaces, quotes or newlines unambiguous. `-M`
  * and `--no-ext-diff` are passed explicitly so the result does not depend on
  * the runner's git config.
  *
- * @throws When git fails. In a partial clone, rename detection can need file
- *   contents that were never downloaded; that case gets its own message.
+ * `exactRenamesOnly` compares object IDs and never reads file contents, which
+ * a `blob:none` partial clone may not have.
+ *
+ * @throws When git fails. A partial clone missing objects the diff needs gets
+ *   its own message.
  */
-export function diffNameStatus({ git }: Git, base: string, head: string): string {
+export function diffNameStatus(
+  { git }: Git,
+  base: string,
+  head: string,
+  exactRenamesOnly = false,
+): string {
   try {
     return git(
       "diff",
       "--name-status",
       "-z",
-      "-M",
+      exactRenamesOnly ? "-M100%" : "-M",
       "--no-ext-diff",
       "--ignore-submodules=all",
       base,
@@ -251,7 +266,7 @@ export function diffNameStatus({ git }: Git, base: string, head: string): string
     const stderr = String((error as { stderr?: unknown }).stderr ?? "");
     if (!/promisor|lazy fetch/i.test(stderr)) throw error;
     throw new Error(
-      "git diff needs file contents this partial clone does not have, and this action never fetches. Remove `filter` from actions/checkout.",
+      "git diff needs objects this partial clone does not have, and this action never fetches. Set `filter: blob:none` on actions/checkout, or remove `filter`.",
     );
   }
 }

@@ -302,27 +302,41 @@ describe("hostile repository state", () => {
     assert.throws(() => repo.outputs({ base_sha: base, sha }), /not valid UTF-8/);
   });
 
-  it("fails in a partial clone instead of fetching missing file contents", (t) => {
+  /** Commits a pure move and an edited move, then clones without checking out any blobs. */
+  function makePartialClone(t: TestContext, filter: string) {
     const repo = makeRepo(t);
     repo.git("config", "uploadpack.allowFilter", "true");
-    repo.write("old.txt", "enough shared content\nto count as a rename\nwhen the file moves\n");
+    const content = "enough shared content\nto count as a rename\nwhen the file moves\n";
+    repo.write("old.txt", content);
+    repo.write("pure.txt");
     repo.commit("base");
     repo.git("mv", "old.txt", "new.txt");
-    repo.write(
-      "new.txt",
-      "enough shared content\nto count as a rename\nwhen the file moves\nplus\n",
-    );
-    repo.commit("rename and edit");
+    repo.git("mv", "pure.txt", "moved.txt");
+    repo.write("new.txt", `${content}plus\n`);
+    repo.commit("renames");
     const partial = join(repo.root, "partial");
     const source = pathToFileURL(repo.dir).href;
     execFileSync("git", [
       "clone",
       "--quiet",
-      "--filter=blob:none",
+      `--filter=${filter}`,
       "--no-checkout",
       source,
       partial,
     ]);
+    return partial;
+  }
+
+  it("reports only exact renames in a blob:none partial clone", (t) => {
+    const { outputs, messages } = run({}, makePartialClone(t, "blob:none"));
+    assert.equal(outputs.renamed_files, "moved.txt");
+    assert.equal(outputs.added_files, "new.txt");
+    assert.equal(outputs.deleted_files, "old.txt");
+    assert.match(messages.join("\n"), /only exact renames/);
+  });
+
+  it("fails in other partial clones instead of fetching missing file contents", (t) => {
+    const partial = makePartialClone(t, "blob:limit=1");
     assert.throws(() => run({}, partial), /partial clone.*never fetches/);
   });
 
