@@ -36,7 +36,8 @@ These apply even when every input you set is supported.
 | `safe_output` with `json` | Escapes inside the JSON text, which can make it invalid | Leaves JSON output alone |
 | Copies, type changes, unmerged files | Separate outputs | Type changes count as modified. Copies aren't detected |
 | Working directory | `path` input | Always the step's working directory |
-| Partial clones (`filter:` on the checkout step) | Git fetches missing file contents on demand | Fails when the diff needs them |
+| `blob:none` partial clones (`sparse-checkout` or `filter: blob:none`) | Git fetches missing file contents on demand | Detects exact renames only. Edited renames count as added and deleted |
+| Other partial clones | Git fetches missing objects on demand | Fails when the diff needs them |
 | File names that aren't valid UTF-8 | Reported with replacement characters | Fails the step |
 
 ## Inputs without an equivalent

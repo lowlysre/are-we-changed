@@ -76,13 +76,15 @@ On pull requests, `since_last_remote_commit` replaces the base with `github.even
 
 Renames are detected with git's default similarity threshold. Submodule changes are ignored.
 
+In a `blob:none` partial clone, which `actions/checkout` creates for `sparse-checkout`, only exact renames are detected. A file that was moved and edited is reported as added at the new path and deleted at the old one, so it counts towards `deleted_files` and `any_deleted`. The step log says when this applies.
+
 The action fails when:
 
 - The working directory isn't a git repository
 - A commit it needs isn't in the checkout (see [the fetch-depth table](how-to.md#fix-is-not-available-in-this-checkout))
 - Base and head are the same commit and `skip_same_sha` is off
 - A changed file name isn't valid UTF-8
-- The checkout is a partial clone (`filter:` on the checkout step) and the diff needs file contents that weren't downloaded
+- The checkout is a partial clone with a `filter` other than `blob:none`, and the diff needs objects that weren't downloaded
 
 ## Glob dialect
 

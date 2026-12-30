@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 
 import { buildOutputs, parseNameStatus } from "./changes.ts";
 import type { Change, Selection } from "./changes.ts";
-import { createGit, diffNameStatus, resolveRange } from "./git.ts";
+import { createGit, diffNameStatus, isBlobless, resolveRange } from "./git.ts";
 import type { EventPayload, RangeOptions } from "./git.ts";
 import { parseGroups } from "./yaml.ts";
 
@@ -102,7 +102,13 @@ export function run(env: Env = process.env, cwd: string = process.cwd()): Result
 
   let changes: Change[] = [];
   if (base !== head) {
-    changes = parseNameStatus(diffNameStatus(git, base, head));
+    const exactRenamesOnly = isBlobless(git);
+    if (exactRenamesOnly) {
+      messages.push(
+        "Partial clone detected: only exact renames are reported; edited renames appear as added and deleted.",
+      );
+    }
+    changes = parseNameStatus(diffNameStatus(git, base, head, exactRenamesOnly));
   } else if (inputs.skipSameSha) {
     messages.push(`Base and head are the same commit (${head}); reporting no changes.`);
   } else {
